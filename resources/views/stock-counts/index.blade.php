@@ -5,6 +5,37 @@
 @endsection
 
 @section('content')
+    @if (auth()->user()->canSetAllStock())
+        {{-- Opens to a small form; saved as a stock count, so it can be looked back on like any count --}}
+        <details class="card mb-4 p-4" @if ($errors->has('quantity') || old('quantity') !== null) open @endif>
+            <summary class="cursor-pointer font-semibold">Set all stock to one number</summary>
+            <form method="POST" action="{{ route('stock-counts.set-all') }}" class="mt-3 grid gap-3 sm:grid-cols-[10rem_14rem_1fr_auto] sm:items-end"
+                  onsubmit="return confirm('Change the stock of ' + (this.category_id.selectedIndex ? 'every product in ' + this.category_id.options[this.category_id.selectedIndex].text : 'EVERY active product') + ' to ' + this.quantity.value + '? This is saved as a stock count.')">
+                @csrf
+                <div>
+                    <label class="label" for="set-all-qty">New stock</label>
+                    <input id="set-all-qty" type="number" name="quantity" min="0" step="any" value="{{ old('quantity') }}" class="input" required placeholder="e.g. 100">
+                    @error('quantity')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="label" for="set-all-category">Products</label>
+                    <select id="set-all-category" name="category_id" class="input">
+                        <option value="">All active products</option>
+                        @foreach ($categories as $cat)
+                            <option value="{{ $cat->id }}" @selected(old('category_id') == $cat->id)>Only {{ $cat->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="label" for="set-all-notes">Notes</label>
+                    <input id="set-all-notes" name="notes" value="{{ old('notes') }}" maxlength="500" class="input" placeholder="e.g. Opening stock">
+                </div>
+                <button class="btn btn-primary">Set stock</button>
+            </form>
+            <p class="mt-2 text-xs text-slate-500">Inactive products are left alone. Every change shows in Stock movements as part of this count.</p>
+        </details>
+    @endif
+
     <div class="card overflow-x-auto">
         <table class="table">
             <thead><tr><th>Ref</th><th>Date</th><th>Counted by</th><th>Notes</th><th class="text-right">Items</th><th class="text-right">Net difference</th><th></th></tr></thead>

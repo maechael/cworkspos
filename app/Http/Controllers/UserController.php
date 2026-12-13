@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -26,7 +27,11 @@ class UserController extends Controller
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'password' => 'required|string|min:6',
         ]);
-        User::create($data + ['is_active' => true]);
+        $user = User::create($data + ['is_active' => true]);
+        // New owners can set all stock at once; staff only when given it below
+        if (self::hasSetAllColumn()) {
+            $user->forceFill(['can_set_all_stock' => $data['role'] === 'admin'])->save();
+        }
 
         return back()->with('success', "Account for {$data['name']} created.");
     }
@@ -55,7 +60,18 @@ class UserController extends Controller
             unset($data['void_passkey']);
         }
         $user->update($data);
+        if (self::hasSetAllColumn()) {
+            $user->forceFill(['can_set_all_stock' => $data['role'] !== 'cashier' && $request->boolean('can_set_all_stock')])->save();
+        }
 
         return back()->with('success', "Saved {$user->name}.");
+    }
+
+    /** Until `php artisan migrate` adds the column, saving an account still works. */
+    private static function hasSetAllColumn(): bool
+    {
+        static $has;
+
+        return $has ??= Schema::hasColumn('users', 'can_set_all_stock');
     }
 }

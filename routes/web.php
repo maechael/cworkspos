@@ -114,6 +114,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/stock-counts', [StockCountController::class, 'index'])->name('stock-counts.index');
         Route::get('/stock-counts/create', [StockCountController::class, 'create'])->name('stock-counts.create');
         Route::post('/stock-counts', [StockCountController::class, 'store'])->name('stock-counts.store');
+        Route::post('/stock-counts/set-all', [StockCountController::class, 'setAll'])->name('stock-counts.set-all');
         Route::get('/stock-counts/{stockCount}', [StockCountController::class, 'show'])->name('stock-counts.show');
 
         Route::get('/reports/inventory', [ReportController::class, 'inventory'])->name('reports.inventory');

@@ -24,7 +24,7 @@
 
         <div class="card overflow-x-auto">
             <table class="table min-w-[820px]">
-                <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>New password</th><th title="Approves a voided line on the cashier screen, instead of typing the account password">Void passkey</th><th>Active</th><th></th></tr></thead>
+                <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>New password</th><th title="Approves a voided line on the cashier screen, instead of typing the account password">Void passkey</th><th title="Can change the stock of every product to one number at once, on the Stock count page">Set all stock</th><th>Active</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($users as $u)
                     <tr>
@@ -47,6 +47,13 @@
                                 <input type="password" name="void_passkey" form="user-{{ $u->id }}" class="input py-1" minlength="4" maxlength="64" autocomplete="new-password" placeholder="{{ $u->void_passkey ? 'set, unchanged' : 'not set' }}" aria-label="Void passkey for {{ $u->name }}">
                             @else
                                 <span class="text-slate-500">Admins only</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($u->role === 'cashier')
+                                <span class="text-slate-500">No stock access</span>
+                            @else
+                                <input type="checkbox" name="can_set_all_stock" value="1" form="user-{{ $u->id }}" @checked($u->can_set_all_stock || $u->isSuperAdmin()) @disabled($u->isSuperAdmin()) aria-label="{{ $u->name }} can set all stock">
                             @endif
                         </td>
                         <td><input type="checkbox" name="is_active" value="1" form="user-{{ $u->id }}" @checked($u->is_active)></td>

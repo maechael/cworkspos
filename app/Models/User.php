@@ -52,6 +52,7 @@ class User extends Authenticatable
             'void_passkey' => 'hashed',
             'is_active' => 'boolean',
             'is_super_admin' => 'boolean',
+            'can_set_all_stock' => 'boolean',
         ];
     }
 
@@ -71,6 +72,12 @@ class User extends Authenticatable
     public function doesInventory(): bool
     {
         return $this->role === 'inventory' || $this->isAdmin();
+    }
+
+    /** "Set all stock" on the Stock count page: the owner gives or takes it per account. The super admin always has it. */
+    public function canSetAllStock(): bool
+    {
+        return $this->is_active && ($this->isSuperAdmin() || ($this->doesInventory() && $this->can_set_all_stock));
     }
 
     public function roleLabel(): string
