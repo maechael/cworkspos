@@ -45,7 +45,7 @@ class Inventory
      * Adds one delivery line: a stock lot plus the stock movement. Returns the line's cost.
      * The latest delivery cost becomes the product cost; the price only changes if one was given.
      */
-    public function receive(Delivery $delivery, Product $product, array $item, ?int $userId): float
+    public function receive(Delivery $delivery, Product $product, array $item, ?int $userId, ?string $reference = null): float
     {
         $qty = round((float) $item['quantity'], 3);
         $this->assertQuantity($product, $qty);
@@ -62,7 +62,7 @@ class Inventory
         if (isset($item['selling_price']) && $item['selling_price'] !== '') {
             $product->selling_price = $item['selling_price'];
         }
-        $reference = 'DR-'.str_pad((string) $delivery->id, 5, '0', STR_PAD_LEFT);
+        $reference ??= 'DR-'.str_pad((string) $delivery->id, 5, '0', STR_PAD_LEFT);
         $this->move($product, $qty, 'delivery', $reference, $userId);
 
         return $qty * (float) $item['unit_cost'];

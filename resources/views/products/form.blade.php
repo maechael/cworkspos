@@ -110,4 +110,12 @@
             <button class="btn btn-primary px-6">Save product</button>
         </div>
     </form>
+
+    @if ($product->exists)
+        <form method="POST" action="{{ route('products.destroy', $product) }}" class="mt-4 max-w-3xl text-right"
+              onsubmit="return confirm('Delete {{ addslashes($product->name) }}? This cannot be undone. If it was ever sold, received, counted or put in a basket, it is only deactivated.')">
+            @csrf @method('DELETE')
+            <button class="tap text-sm font-medium text-red-600 underline">Delete product</button>
+        </form>
+    @endif
 @endsection

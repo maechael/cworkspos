@@ -11,6 +11,7 @@ use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\PosSettingsController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductImportController;
+use App\Http\Controllers\ReceiptScanController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleReturnController;
@@ -102,7 +103,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');
         Route::get('/deliveries/create', [DeliveryController::class, 'create'])->name('deliveries.create');
         Route::post('/deliveries', [DeliveryController::class, 'store'])->name('deliveries.store');
+        Route::post('/deliveries/receipt-photos', [ReceiptScanController::class, 'store'])->middleware('throttle:30,60')->name('deliveries.receipt-photos.store');
+        Route::get('/deliveries/receipt-photos/{scan}', [ReceiptScanController::class, 'show'])->whereUuid('scan')->name('deliveries.receipt-photos.show');
         Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show'])->name('deliveries.show');
+        Route::get('/deliveries/{delivery}/edit', [DeliveryController::class, 'edit'])->name('deliveries.edit');
+        Route::put('/deliveries/{delivery}', [DeliveryController::class, 'update'])->name('deliveries.update');
         Route::put('/deliveries/{delivery}/expiry', [DeliveryController::class, 'updateExpiry'])->name('deliveries.expiry');
         Route::post('/deliveries/{delivery}/items/{item}/split', [DeliveryController::class, 'splitItem'])->name('deliveries.items.split');
 

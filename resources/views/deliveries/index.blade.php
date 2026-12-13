@@ -18,7 +18,7 @@
                     <td class="text-right">{{ $d->items_count }}</td>
                     <td class="text-right font-semibold">{{ peso($d->total_cost) }}</td>
                     <td>{{ $d->user->name }}</td>
-                    <td class="text-right"><a href="{{ route('deliveries.show', $d) }}" class="text-sm text-brand-700 hover:underline">View</a></td>
+                    <td class="whitespace-nowrap text-right"><a href="{{ route('deliveries.show', $d) }}" class="text-sm text-brand-700 hover:underline">View</a> <a href="{{ route('deliveries.edit', $d) }}" class="ml-3 text-sm text-brand-700 hover:underline">Edit</a></td>
                 </tr>
             @empty
                 <tr><td colspan="8" class="py-8 text-center text-slate-400">No deliveries yet.</td></tr>

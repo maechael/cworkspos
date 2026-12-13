@@ -252,12 +252,33 @@ class ProductController extends Controller
         return view('products.show', compact('product', 'lots', 'movements'));
     }
 
+    /**
+     * Deletes a product that was never sold, received, counted or put in a basket, such as one added by mistake.
+     * A product with any of that is only deactivated, so sales, deliveries and reports stay intact.
+     */
     public function destroy(Product $product)
     {
-        // Products with history are deactivated, never deleted, so reports stay intact.
-        $product->update(['is_active' => false]);
+        $kept = match (true) {
+            DB::table('sale_items')->where('product_id', $product->id)->exists() => 'it has sales',
+            DB::table('delivery_items')->where('product_id', $product->id)->exists() => 'it was received in a delivery',
+            DB::table('stock_count_items')->where('product_id', $product->id)->exists() => 'it was in a stock count',
+            DB::table('basket_items')->where('product_id', $product->id)->exists() => 'it is in a basket',
+            default => null,
+        };
 
-        return redirect()->route('products.index')->with('success', "{$product->name} was deactivated.");
+        if ($kept) {
+            $product->update(['is_active' => false]);
+
+            return redirect()->route('products.index')->with('success', "{$product->name} was deactivated instead of deleted, because {$kept}. It no longer shows at the cashier.");
+        }
+
+        DB::transaction(function () use ($product) {
+            // Only its opening stock and hand adjustments: nothing else refers to them
+            $product->movements()->delete();
+            $product->delete(); // its extra barcodes and remembered receipt names go with it
+        });
+
+        return redirect()->route('products.index')->with('success', "Deleted {$product->name}.");
     }
 
     public function labels(Request $request)

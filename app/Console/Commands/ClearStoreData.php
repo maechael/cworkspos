@@ -35,6 +35,7 @@ class ClearStoreData extends Command
         'stock_movements' => 'stock history entries',
         'delivery_items' => 'delivery lines',
         'deliveries' => 'deliveries',
+        'receipt_names' => 'remembered receipt names',
         'product_barcodes' => 'extra barcodes',
         'products' => 'products',
         'suppliers' => 'suppliers',

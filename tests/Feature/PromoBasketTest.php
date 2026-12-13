@@ -276,8 +276,8 @@ class PromoBasketTest extends TestCase
         $this->get(route('sales.receipt', $sale))->assertOk()
             ->assertSeeInOrder(['Gift basket', '1 basket x 70.00', '70.00', '- 1 Sugar'])
             ->assertSeeInOrder(['Coffee', '30.00', 'Buy 1 Take 1 (1 free)', '-15.00'])
-            ->assertSee('You saved 15.00 on promos')
-            ->assertSee('2 item(s)');
+            ->assertSee('Saved 15.00 on promos')
+            ->assertSeeInOrder(['No. of items', '2', 'Subtotal']);
         $this->get(route('sales.show', $sale))->assertOk()->assertSee('Basket')->assertSee('1 free');
     }
 

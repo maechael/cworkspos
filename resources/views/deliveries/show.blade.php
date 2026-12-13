@@ -1,6 +1,7 @@
 @extends('layouts.app', ['title' => 'Delivery DR-'.str_pad($delivery->id, 5, '0', STR_PAD_LEFT)])
 
 @section('actions')
+    <a href="{{ route('deliveries.edit', $delivery) }}" class="btn btn-secondary">Edit delivery</a>
     <a href="{{ route('deliveries.create') }}" class="btn btn-primary">Receive another</a>
 @endsection
 

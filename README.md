@@ -6,11 +6,11 @@ Laravel 12 (Blade) with React screens for the cashier, receiving and stock count
 
 - **Cashier (POS)**: scan with a USB barcode scanner, or type a product name. Rice and other kilo items ask for the weight. Type `3*barcode` to add 3 at once. Cash, GCash or card, discount, change, and a 58mm receipt. Keys: F2 scanner, F8 pay. The menu on the left can be minimized to icons or hidden (Ctrl+B), remembered per device. Voiding a line or clearing the order needs the owner's approval (see **Approvals**), unless an admin is the one logged in. The open order and held sales are saved as they change, in the browser and on the server, so a refresh, a crash or a brownout doesn't lose them. After a brownout the cashier signs in again and the order is back, with a note to check it. A paid order is never brought back. Table Service keeps each table's order its own way. After it, an Undo toast stays up for 8 seconds (Ctrl+Z).
 - **POS style** (Setup → POS style): pick the business type and the app recommends one of 8 cashier styles from the CodeWorks POS UI package: *Scan Pro*, *Café Tiles*, *Table Service*, *Self-Order Kiosk*, *Boutique*, *Booking & Services*, *Pocket* and *Counter Classic*. All 8 wear one green brand, with a choice of three greens (*Fresh Green*, *Leaf Green*, *Deep Forest*). The live preview shows the real cashier screen; "Try it live" opens it without saving. The "Which style fits which business?" guide is on the same page. Styles and recommendations are in `config/pos.php`, colors in `resources/js/components/pos/schemes.json`, and the shared cards, order panel and top bar in `resources/js/components/pos/Parts.jsx`. Table Service keeps each table's open order on that device until it is paid.
-- **Products**: categories, units (piece, pack, case, kilo), cost and selling price, reorder level. Items with no barcode get an in-store code, and you can print barcode labels. One product can have many barcodes (edit the product and scan them under "More barcodes"), each saying how many pieces one scan counts as, so a box barcode adds every piece in the box at the piece price. Stock stays counted in pieces. A scan that isn't on file during Batch add or Receive delivery can be added to an existing product on the spot. A new product delivered in a box: in Batch add, tick "This barcode is on a box" and enter the pieces inside, and stock gets every piece. Pieces with no barcode of their own get an in-store code to print.
+- **Products**: categories, units (piece, pack, case, kilo), cost and selling price, reorder level. Items with no barcode get an in-store code, and you can print barcode labels. One product can have many barcodes (edit the product and scan them under "More barcodes"), each saying how many pieces one scan counts as, so a box barcode adds every piece in the box at the piece price. Stock stays counted in pieces. A scan that isn't on file during Batch add or Receive delivery can be added to an existing product on the spot. A new product delivered in a box: in Batch add, tick "This barcode is on a box" and enter the pieces inside, and stock gets every piece. Pieces with no barcode of their own get an in-store code to print. **Delete product** (at the bottom of a product's edit page) removes one added by mistake. A product that was ever sold, received, counted or put in a basket is deactivated instead, so its history stays.
 - **Promos** (on each product): Buy 1 Take 1, Buy 2 Take 1 or any Buy X Take Y, with an optional end date. The cashier scans every item, free ones included; the free ones come off by themselves, and the screen says when the customer has one more free to pick up. The receipt shows what was free. Not for items sold by weight.
 - **Baskets** (Master data → Baskets): several items sold together at one price, such as a gift basket. Each basket has its own barcode (or an in-store code with a printable label) and shows what the customer saves and the profit per basket. At the cashier it scans like an item, or is under "Baskets". Selling one takes each item out of stock; the basket price is shared out by the items' regular prices so reports stay right, and voiding the sale puts every item back. A basket that was sold can only be turned off, not deleted.
 - **Batch add** (Products → Batch add): scan items in any order. Scanning an item again adds 1 to its quantity, and a barcode that isn't in the system becomes a new product to fill in. Saving creates the new products and adds all the stock as one delivery. Unsaved scans are kept in that browser if the page is reloaded.
-- **Receive delivery**: scan items as they are unpacked. Each delivery line keeps its own expiry date, and "+ another date" splits one item into two, such as boxes that expire differently. A blank date gets a reminder before saving. On a saved delivery's page, dates can be added or corrected, and "Some have another date" moves pieces still on the shelf to their own date.
+- **Receive delivery**: scan items as they are unpacked. Each delivery line keeps its own expiry date, and "+ another date" splits one item into two, such as boxes that expire differently. A blank date gets a reminder before saving. On a saved delivery's page, dates can be added or corrected, and "Some have another date" moves pieces still on the shelf to their own date. **Photo of receipt** fills the form in from a photo of the supplier's receipt (see **Reading receipts from a photo** below). **Edit delivery** on a saved delivery changes its supplier, invoice number, date, notes and items. Stock moves by the difference, and a line can't go below what was already sold.
 - **Stock count**: scan the shelf, one scan per piece. Saving adjusts stock to what was counted.
 - **Fix a batch** (on a product's page under "Stock by delivery", or on Reports → Expiring, click **Fix**): change a batch's expiry date if it was entered wrong, correct how many of that batch are left, or remove the whole batch from stock (expired, damaged). The Expiring report also has a one-click **Remove** for each batch. Every change goes into the stock history with the reason and who did it. Admins only.
 - **Adjust stock** (on each product): enter what is really on the shelf and a reason, such as damaged or expired. Stock and expiry lots follow, and the stock history records the change, the reason and who made it. Admins only.
@@ -222,6 +222,21 @@ Cashier + Inventory staff still need the owner's OK for voids and returns, like 
 
 Super admin: **POS style → Expiry dates**. It is **off** unless turned on. While off, nothing asks for or shows expiry dates: receiving, batch add, products, the dashboard, the bell and the expiry report. Dates already saved are kept and come back when it is turned on again.
 
+### Reading receipts from a photo
+
+On **Receive delivery**, **Photo of receipt** takes up to 5 photos (the pages of one receipt) and lists the items for checking. Nothing is saved until Receive is pressed. It is off until it has a key:
+
+1. Sign in at https://platform.claude.com, add credit, and create an API key. Each receipt read uses a little of that credit. Setting a monthly spend limit there is a good idea.
+2. Put the key in `.env`, never in the code (the repo is public): `ANTHROPIC_API_KEY=the key`
+3. Run `php artisan migrate` once, then `php artisan optimize:clear`.
+
+How it works:
+
+- The photos go over the internet to Anthropic's Claude to be read. The store's products, prices and sales are not sent. The copies on this computer are deleted once read.
+- Products are matched by what earlier deliveries taught it, then by a printed barcode, then by the closest name. A match by name is highlighted until someone says it is right. Each saved delivery teaches it that supplier's names, so later receipts need less checking.
+- Receipts bill by the case, but stock is counted in pieces. The first time, it asks how many pieces are in a case and works out the quantity and cost per piece. It remembers the count for that supplier's next receipt.
+- The receipt's total is shown beside the list's total, so a missing or misread line shows up.
+
 ### Backups
 
 The whole database is backed up **every week** to `storage/app/private/backups` (gzipped `.sql`), and the newest 8 are kept. The owner sees them under **System → Backups**: download one, or press Back up now. `php artisan db:backup` makes one by hand.
@@ -246,6 +261,7 @@ It lists what will go and asks you to type the database name before deleting any
 - the approvals history
 - every delivery, and the expiry dates they recorded
 - baskets
+- what receipts call each product
 - stock counts
 - stock history
 - suppliers
