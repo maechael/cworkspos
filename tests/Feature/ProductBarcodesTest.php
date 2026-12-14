@@ -118,8 +118,19 @@ class ProductBarcodesTest extends TestCase
         $this->assertSame(1, $this->canton->extraBarcodes()->count());
         $this->assertEquals(24, $this->canton->extraBarcodes()->value('pieces'));
 
-        $this->save($this->canton)->assertSessionHasNoErrors();
+        $this->save($this->canton, ['extra_barcodes' => []])->assertSessionHasNoErrors();
         $this->assertSame(0, $this->canton->extraBarcodes()->count());
+    }
+
+    public function test_saving_the_product_form_keeps_the_barcodes_on_file(): void
+    {
+        $this->box();
+
+        // The form has no "More barcodes" section now, so nothing about them is sent
+        $this->save($this->canton, ['name' => 'Pancit Canton Original'])->assertSessionHasNoErrors();
+
+        $this->assertSame('Pancit Canton Original', $this->canton->fresh()->name);
+        $this->assertSame([self::BOX], $this->canton->extraBarcodes()->pluck('barcode')->all());
     }
 
     public function test_a_new_product_can_start_with_several_barcodes(): void
@@ -280,7 +291,7 @@ class ProductBarcodesTest extends TestCase
         $this->box();
 
         $this->get(route('products.show', $this->canton))->assertOk()->assertSee(self::BOX)->assertSee('Box of 30')->assertSee('30 pc per scan');
-        $this->get(route('products.edit', $this->canton))->assertOk()->assertSee('data-react="ProductBarcodes"', false)->assertSee(self::BOX);
-        $this->get(route('products.create'))->assertOk()->assertSee('data-react="ProductBarcodes"', false);
+        $this->get(route('products.edit', $this->canton))->assertOk()->assertDontSee('data-react="ProductBarcodes"', false)->assertDontSee('More barcodes');
+        $this->get(route('products.create'))->assertOk()->assertDontSee('data-react="ProductBarcodes"', false);
     }
 }

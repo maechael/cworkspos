@@ -181,15 +181,20 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product)
     {
+        // The product form no longer has "More barcodes": a save without them leaves the ones on file alone.
+        // Checked before validated(), which fills in an empty list.
+        $syncExtras = $request->has('extra_barcodes');
         $data = $this->validated($request, $product);
         $extras = Arr::pull($data, 'extra_barcodes', []);
         // A blank keeps the current code, unless that code was just moved down as the box's barcode
         $keepCurrent = $product->barcode && ! in_array($product->barcode, array_column($extras, 'barcode'), true);
         $data['barcode'] = $data['barcode'] ?: ($keepCurrent ? $product->barcode : $this->internalBarcode());
 
-        DB::transaction(function () use ($product, $data, $extras) {
+        DB::transaction(function () use ($product, $data, $extras, $syncExtras) {
             $product->update($data);
-            $this->saveExtraBarcodes($product, $extras);
+            if ($syncExtras) {
+                $this->saveExtraBarcodes($product, $extras);
+            }
         });
 
         return redirect()->route('products.index')->with('success', "Saved {$product->name}.");

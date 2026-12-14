@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { beep, errorMessage, lineTotal, lookupBarcode, peso, qtyText, scanQty } from '../../../lib';
-import { CategoryChips, Icon, LineNote, PosFrame, ProductGrid, PromoTag, SearchBox, TopBar, filterCategory, itemsText, money, useNewestInView } from '../Parts';
+import { CategoryChips, Icon, LineNote, LineStock, stockClass, stockText, PosFrame, ProductGrid, PromoTag, SearchBox, TopBar, filterCategory, itemsText, money, useNewestInView } from '../Parts';
 import { useCatalog, useLookup } from '../usePos';
 
 /** Style 01 · Scan Pro: barcode-first lane. Scans land in the order table, with a key for every button. */
@@ -91,9 +91,8 @@ export default function ScanPro({ pos, cashier }) {
                             <tr key={l.id} onClick={() => pos.setSelected(l.id)} className={`pos-table-row ${pos.selected === l.id ? 'active' : ''}`}>
                                 <td className="py-2.5 pl-5">
                                     <div className="font-medium leading-snug">{l.name}</div>
-                                    <div className={`text-xs ${l.qty > l.stock ? 'pos-warn-text font-medium' : 'pos-muted'}`}>
-                                        {l.qty > l.stock ? `Only ${qtyText(l.stock)} ${l.unit} on record` : `${money(l.price)} / ${l.unit}${l.id === last?.id ? ' · just scanned' : ''}`}
-                                    </div>
+                                    <div className="pos-muted text-xs">{`${money(l.price)} / ${l.unit}${l.id === last?.id ? ' · just scanned' : ''}`}</div>
+                                    <LineStock line={l} />
                                     <LineNote line={l} />
                                 </td>
                                 <td className="py-2.5 text-right whitespace-nowrap">
@@ -151,7 +150,7 @@ export default function ScanPro({ pos, cashier }) {
                         <div className="min-w-0">
                             <div className="truncate font-semibold">{checked.name} <PromoTag product={checked} className="ml-1 align-middle" /></div>
                             <div className="pos-muted text-sm">
-                                {checked.basket ? `Stock for ${qtyText(checked.stock)} · bought separately ${peso(checked.regular)}` : `${qtyText(checked.stock)} ${checked.unit} in stock`}
+                                {checked.basket ? `Stock for ${qtyText(checked.stock)} · bought separately ${peso(checked.regular)}` : <span className={stockClass(checked)}>{stockText(checked)}</span>}
                                 {checked.scan_pieces > 1 && ` · ${checked.scan_label || 'This barcode'}: ${qtyText(checked.scan_pieces)} ${checked.unit} per scan`}
                             </div>
                         </div>

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { lineTotal, peso, qtyText } from '../../../lib';
-import { Bone, LineNote, PosFrame, SearchBox, TopBar, money, useNewestInView } from '../Parts';
+import { Bone, LineNote, LineStock, PosFrame, SearchBox, TopBar, money, useNewestInView } from '../Parts';
 import { useCatalog, useLookup } from '../usePos';
 
 // Placeholder width for each table column, in order
@@ -83,7 +83,7 @@ export default function CounterClassic({ pos, cashier }) {
                             <tr key={l.id} onClick={() => pos.setSelected(l.id)} className={`pos-table-row ${pos.selected === l.id ? 'active' : ''}`}>
                                 <td className={`pos-muted pos-mono pl-4 ${td}`}>{i + 1}</td>
                                 <td className={`pos-mono whitespace-nowrap ${td}`}>{l.barcode}</td>
-                                <td className={td}><span className="font-medium">{l.name}</span>{l.qty > l.stock && <span className="pos-warn-text ml-2 text-xs font-semibold">only {qtyText(l.stock)}</span>}<LineNote line={l} /></td>
+                                <td className={td}><span className="font-medium">{l.name}</span><LineStock line={l} /><LineNote line={l} /></td>
                                 <td className={`text-right ${td}`}>
                                     <input data-qty={l.id} type="number" min="0" step={l.allows_decimal ? '0.01' : '1'} value={l.qty} aria-label={`Quantity of ${l.name}`}
                                         onChange={(e) => pos.setQty(l.id, parseFloat(e.target.value) || 0)} onKeyDown={(e) => e.key === 'Enter' && pos.focusScan()}

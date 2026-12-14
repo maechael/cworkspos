@@ -8,37 +8,42 @@
     <style>
         /*
          * Sized for 58mm thermal printers; also fine on 80mm.
-         * Every line is plain text padded with spaces to 24 characters, so it still lines up when a printer app
-         * prints only the words and drops the page's layout. 24 characters of 14px bold fill the 54mm width.
-         * The store name and TOTAL are double size like a supermarket receipt: 16 characters of 21px fill the same width.
+         * Every line is plain text padded with spaces to 32 characters (the printer's own line width), so it still
+         * lines up when a printer app prints only the words and drops the page's layout. 32 characters of 10.6px fill 54mm.
+         * Total, Cash and Change are bigger: 22 characters of 15.4px fill the same width.
          */
         @page { margin: 0; size: 58mm auto; }
-        body { font: bold 14px/1.35 'Courier New', Courier, monospace; width: 54mm; margin: 0 auto; padding: 2mm 0 12mm; color: #000; }
+        body { font: bold 10.6px/1.4 'Courier New', Courier, monospace; width: 54mm; margin: 0 auto; padding: 2mm 0 12mm; color: #000; }
         .ln { white-space: pre; overflow: hidden; }
-        .big { font-size: 21px; line-height: 1.25; }
-        .gap { height: 6px; }
+        .big { font-size: 15.4px; line-height: 1.3; }
+        .gap { height: 5px; }
+        .code { margin: 6px auto 0; width: 44mm; height: 11mm; }
+        .code svg { display: block; width: 100%; height: 100%; }
         @media screen { body { background: #fff; box-shadow: 0 0 6px #ccc; padding: 4mm; } }
         /* Opened on a phone, the same receipt in bigger print; printing still uses the 58mm size above */
-        @media screen and (max-width: 600px) { body { width: auto; max-width: 340px; margin: 12px auto; font-size: 17px; } .big { font-size: 25px; } }
+        @media screen and (max-width: 600px) { body { width: auto; max-width: 340px; margin: 12px auto; font-size: 16px; } .big { font-size: 23.2px; } .code { width: 80%; height: 64px; } }
     </style>
 </head>
 <body>
 @php
-    $width = 24;
-    $bigWidth = 16; // double-size lines hold fewer characters
+    $width = 32;
+    $bigWidth = 22; // bigger lines hold fewer characters
     $lines = [];
-    $center = fn (string $text, int $w = 24) => str_pad($text, $w, ' ', STR_PAD_BOTH);
+    $center = fn (string $text, int $w = 32) => str_pad($text, $w, ' ', STR_PAD_BOTH);
     $wrap = fn (string $text, string $indent = '') => explode("\n", wordwrap($indent.$text, $width, "\n".$indent, true));
     $money = fn ($amount) => number_format((float) $amount, 2);
-    // "1 pc x 30.00" on the left and "30.00" on the right; the amount gets a line of its own if both don't fit
-    $pair = function (string $left, string $right, string $class = '') use ($width, $bigWidth, $wrap) {
+    $peso = fn ($amount) => '₱'.number_format((float) $amount, 2);
+    $padLeft = fn (string $text, int $w) => str_repeat(' ', max(0, $w - mb_strlen($text))).$text;
+    $padRight = fn (string $text, int $w) => $text.str_repeat(' ', max(0, $w - mb_strlen($text)));
+    // Text on the left and an amount on the right; the amount gets a line of its own if both don't fit
+    $pair = function (string $left, string $right, string $class = '') use ($width, $bigWidth, $wrap, $padLeft, $padRight) {
         $width = $class === 'big' ? $bigWidth : $width;
         $room = $width - mb_strlen($right) - 1;
         if (mb_strlen($left) <= $room) {
-            return [[str_pad($left, $room).' '.$right, $class]];
+            return [[$padRight($left, $room).' '.$right, $class]];
         }
 
-        return [...array_map(fn ($l) => [$l, $class], $wrap($left)), [str_pad($right, $width, ' ', STR_PAD_LEFT), $class]];
+        return [...array_map(fn ($l) => [$l, $class], $wrap($left)), [$padLeft($right, $width), $class]];
     };
     $add = function (array $rows) use (&$lines) {
         foreach ($rows as $row) {
@@ -47,49 +52,80 @@
     };
     $rule = str_repeat('-', $width);
 
-    $add([[$center('ARNOLD BULAN', $bigWidth), 'big'], [$center('MINI GROCERY', $bigWidth), 'big'], ['', 'gap'], $rule]);
-    $add([...$pair('Receipt', $sale->receipt_no), ...$pair('Date', $sale->created_at->format('m/d/Y h:i A')), ...$pair('Cashier', \Illuminate\Support\Str::limit($sale->user->name, 14, ''))]);
-    if ($sale->status === 'voided') {
-        $add([[$center('** VOIDED **', $bigWidth), 'big']]);
+    // Item table: name 10, Qty 4, Price 9, Amt 9 = 32. A name too long for its column goes on the line above the numbers.
+    $nameCol = 10;
+    $cols = fn (string $qty, string $price, string $amt) => $padLeft($qty, 4).$padLeft($price, 9).$padLeft($amt, 9);
+    $row = function (string $name, string $qty, string $price, string $amt) use ($nameCol, $cols, $padRight, $wrap) {
+        $numbers = $cols($qty, $price, $amt);
+        if (mb_strlen($name) < $nameCol) {
+            return [$padRight($name, $nameCol).$numbers];
+        }
+        // Longer names wrap with the next lines under the name, past "1. "
+        $prefix = substr($name, 0, strpos($name, ' ') + 1);
+        $wrapped = $wrap(substr($name, strlen($prefix)), str_repeat(' ', strlen($prefix)));
+        $wrapped[0] = $prefix.ltrim($wrapped[0]);
+
+        return [...$wrapped, str_repeat(' ', $nameCol).$numbers];
+    };
+
+    $add(array_map($center, $wrap(config('pos.receipt.name'))));
+    foreach (config('pos.receipt.address') as $address) {
+        $add(array_map($center, $wrap($address)));
     }
     $add([$rule]);
+    $add($wrap('Receipt: '.$sale->receipt_no));
+    $add($wrap('Cashier: '.$sale->user->name));
+    $add($wrap('Time: '.$sale->created_at->format('Y-m-d H:i')));
+    if ($sale->status === 'voided') {
+        $add([['', 'gap'], [$center('** VOIDED **', $bigWidth), 'big']]);
+    }
+    $add([['', 'gap'], $padRight('Item', $nameCol).$cols('Qty', 'Price', 'Amt'), $rule]);
 
-    foreach ($sale->keptLines() as $line) {
+    $totalQty = 0;
+    foreach ($sale->keptLines() as $n => $line) {
+        $number = ($n + 1).'. ';
         if ($line['basket']) {
-            $add($wrap($line['basket']));
-            $add($pair(' '.qty($line['qty']).' basket x '.$money($line['total'] / max($line['qty'], 1)), $money($line['total'])));
+            $totalQty += $line['qty'];
+            $add($row($number.$line['basket'], qty($line['qty']), $money($line['total'] / max($line['qty'], 1)), $money($line['total'])));
             foreach ($line['items'] as $item) {
-                $add($wrap('- '.qty($item->quantity).' '.$item->product_name, '  '));
+                $add($wrap('- '.qty($item->quantity).' '.$item->product_name, '   '));
             }
         } else {
             $item = $line['item'];
-            $add($wrap($item->product_name));
-            $add($pair(' '.qty($item->quantity).' '.$item->product?->unit?->abbreviation.' x '.$money($item->unit_price), $money((float) $item->line_total + (float) $item->free_qty * (float) $item->unit_price)));
+            $totalQty += (float) $item->quantity;
+            $add($row($number.$item->product_name, qty($item->quantity), $money($item->unit_price), $money((float) $item->line_total + (float) $item->free_qty * (float) $item->unit_price)));
             if ($item->free_qty > 0) {
-                $add($pair(' '.$item->promo.' ('.qty($item->free_qty).' free)', '-'.$money((float) $item->free_qty * (float) $item->unit_price)));
+                $add($pair('   '.$item->promo.' ('.qty($item->free_qty).' free)', '-'.$money((float) $item->free_qty * (float) $item->unit_price)));
             }
         }
     }
 
+    // "Items: 3      Subtotal:  192.00" with the labels and amounts in their own columns on the right
     $add([$rule]);
-    $add($pair('No. of items', (string) $sale->lineCount()));
-    $add($pair('Subtotal', $money($sale->subtotal)));
+    $sums = [['Subtotal:', $money($sale->subtotal)]];
     if ($sale->discount > 0) {
-        $add($pair('Discount', '-'.$money($sale->discount)));
+        $sums[] = ['Discount:', '-'.$money($sale->discount)];
     }
-    $add([['', 'gap']]);
-    $add($pair('TOTAL', $money($sale->total), 'big'));
-    $add([['', 'gap']]);
-    $add($pair(strtoupper($sale->payment_method), $money($sale->amount_paid)));
-    $add($pair('Change', $money($sale->change)));
+    $counts = ['Items: '.$sale->lineCount(), 'Qty:   '.qty($totalQty)];
+    foreach (range(0, max(count($sums), count($counts)) - 1) as $i) {
+        [$label, $amount] = $sums[$i] ?? ['', ''];
+        $add([$padRight($counts[$i] ?? '', 12).$padLeft($label, 10).$padLeft($amount, 10)]);
+    }
+    $add([$padLeft(str_repeat('-', 20), $width)]);
+
+    $method = ['cash' => 'Cash', 'gcash' => 'GCash', 'card' => 'Card'][$sale->payment_method] ?? ucfirst($sale->payment_method);
+    $add($pair('Total:', $peso($sale->total), 'big'));
+    $add($pair($method.':', $peso($sale->amount_paid), 'big'));
+    $add($pair('Change:', $peso($sale->change), 'big'));
     if ($sale->refunded > 0) {
+        $add([['', 'gap']]);
         $add($pair('Refunded', $money($sale->refunded)));
     }
 
     if ($sale->returns->isNotEmpty()) {
         $add([$rule, 'RETURNED']);
         foreach ($sale->returns as $return) {
-            $add($wrap($return->return_no.' '.$return->created_at->format('m/d/Y')));
+            $add($wrap($return->return_no.' '.$return->created_at->format('Y-m-d')));
             foreach ($return->items as $ri) {
                 $add($wrap('- '.qty($ri->quantity).' '.$ri->product_name, ' '));
             }
@@ -102,11 +138,14 @@
     if ($saved > 0) {
         $add(array_map($center, $wrap('Saved '.$money($saved).' on promos')));
     }
-    $add([['', 'gap'], $center('Thank you for shopping!'), $center('Please come again'), ['', 'gap'], $center('Not an official receipt')]);
+    $add(array_map($center, $wrap(config('pos.receipt.footer'))));
+    $add([['', 'gap'], $center('Not an official receipt')]);
 @endphp
 @foreach ($lines as [$text, $class])
     <div class="ln {{ $class }}">{{ $text === '' ? ' ' : $text }}</div>
 @endforeach
+<div class="code">{!! \App\Support\Code128::svg($sale->receipt_no) !!}</div>
+<div class="ln">{{ $center($sale->receipt_no) }}</div>
 @if (request('print'))
     <script>window.onload = () => { window.print(); setTimeout(() => window.close(), 500); };</script>
 @endif

@@ -115,4 +115,11 @@ return [
     ],
 
     'defaults' => ['business_type' => 'grocery', 'style' => 'scanpro', 'scheme' => 'fresh-green'],
+
+    // Top of the printed receipt. Address lines are separated by "|" in .env, e.g. RECEIPT_ADDRESS="100 Masigla St.|Quezon City 1100"
+    'receipt' => [
+        'name' => env('RECEIPT_NAME', 'Arnold Bulan Mini Grocery'),
+        'address' => array_values(array_filter(array_map('trim', explode('|', (string) env('RECEIPT_ADDRESS', ''))))),
+        'footer' => env('RECEIPT_FOOTER', 'Salamat po! Balik po kayo!'),
+    ],
 ];

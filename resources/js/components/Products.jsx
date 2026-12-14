@@ -109,7 +109,7 @@ export default function Products({ categories, filters: start }) {
                                 <td>
                                     <a href={`${baseUrl}/products/${p.id}`} className="font-medium hover:underline">{p.name}</a>
                                     {p.promo && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-amber-800">{p.promo}</span>}
-                                    <div className="text-xs text-slate-400"><span className="font-mono">{p.barcode}</span>{p.more_barcodes > 0 && ` +${p.more_barcodes} more`}</div>
+                                    <div className="text-xs text-slate-400"><span className="font-mono">{p.barcode}</span></div>
                                 </td>
                                 <td className="text-slate-600">{p.category ?? '—'}</td>
                                 <td className="text-right text-slate-600">{peso(p.cost)}</td>

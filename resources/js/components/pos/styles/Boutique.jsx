@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { peso, qtyText } from '../../../lib';
-import { Loading, OrderPanel, PosFrame, ProductGrid, SearchBox, SkeletonGrid, Thumb, TopBar } from '../Parts';
+import { Loading, OrderPanel, PosFrame, ProductGrid, SearchBox, SkeletonGrid, Thumb, TopBar, stockLevel, stockText } from '../Parts';
 import { useCatalog, useLookup } from '../usePos';
 
 /** Style 05 · Boutique: one product at a time with its stock, "goes well with" suggestions, calm checkout. */
@@ -39,8 +39,8 @@ export default function Boutique({ pos, cashier }) {
                             <div className="pos-muted text-xs">{current.category || 'Collection'} · <span className="pos-mono">{current.barcode || '—'}</span></div>
                             <h2 className="pos-heading mt-1 text-3xl leading-tight font-semibold">{current.name}</h2>
                             <div className="mt-2 text-2xl font-semibold">{peso(current.price)}{current.allows_decimal && <span className="pos-muted text-sm font-normal"> / {current.unit}</span>}</div>
-                            <div className="mt-3 inline-flex rounded-full px-3 py-1 text-sm font-medium" style={current.stock > 0 ? { background: 'var(--pos-soft)', color: 'var(--pos-soft-ink)' } : { background: '#FBE9E7', color: '#A12A1C' }}>
-                                {current.stock > 0 ? `${qtyText(current.stock)} ${current.unit} in stock` : 'Sold out'}
+                            <div className="mt-3 inline-flex rounded-full px-3 py-1 text-sm font-medium" style={stockLevel(current) !== 'out' ? { background: 'var(--pos-soft)', color: 'var(--pos-soft-ink)' } : { background: '#FBE9E7', color: '#A12A1C' }}>
+                                {stockText(current)}
                             </div>
                             <div className="mt-5 flex flex-wrap gap-2.5">
                                 <button type="button" onClick={() => pos.handleProduct(current)} className="pos-btn pos-btn-primary px-7 py-3">{inBag ? 'Add another' : 'Add to bag'}</button>

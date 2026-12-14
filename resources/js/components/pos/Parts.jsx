@@ -228,7 +228,7 @@ export function SearchBox({ lk, placeholder, big = false, disabled, onKeyDown, s
                                 </span>
                                 <span className="shrink-0 text-right">
                                     <span className="block font-semibold">{peso(p.price)}</span>
-                                    <span className="pos-muted block text-xs">{stockText(p)}</span>
+                                    <span className={`block text-xs ${stockClass(p)}`}>{stockText(p)}</span>
                                 </span>
                             </button>
                         </li>
@@ -352,15 +352,41 @@ export function Thumb({ product, size = 40, className = '', children }) {
     );
 }
 
-function stockText(p) {
-    if (p.stock <= 0) return p.basket ? 'Items ran out' : 'Out of stock';
-    if (p.basket) return `Stock for ${qtyText(p.stock)}`;
-    return `${qtyText(p.stock)} ${p.unit || ''} left`.replace(/\s+/g, ' ');
+/** Products with no reorder level set count as low at this many or fewer. */
+const LOW_STOCK = 5;
+
+/** 'out' at zero or below (negative means more was sold than was on record), 'low' at the reorder level, otherwise 'ok'. */
+export function stockLevel(p) {
+    const stock = Number(p.stock) || 0;
+    if (stock <= 0) return 'out';
+    const reorder = Number(p.reorder) || 0;
+    return stock <= (reorder > 0 ? reorder : LOW_STOCK) ? 'low' : 'ok';
+}
+
+/** The stock always shows as its number, so a negative count is seen and can be fixed with a stock count. */
+export function stockText(p) {
+    const level = stockLevel(p);
+    if (p.basket) return level === 'out' ? 'Items ran out' : `Stock for ${qtyText(p.stock)}`;
+    const amount = `${qtyText(p.stock)} ${p.unit || ''}`.trim();
+    if (level === 'out') return Number(p.stock) < 0 ? `Out of stock (${amount})` : 'Out of stock';
+    return level === 'low' ? `Low: ${amount} left` : `${amount} left`;
+}
+
+export const stockClass = (p) => ({ out: 'pos-danger-text font-semibold', low: 'pos-warn-text font-semibold' })[stockLevel(p)] || 'pos-muted';
+
+/** Stock on a cart line: what is on record, and a warning when the order takes more than that. */
+export function LineStock({ line: l, className = 'text-xs' }) {
+    if (l.basket) return null;
+    const short = l.qty > l.stock && stockLevel(l) !== 'out';
+    return (
+        <div className={`${className} ${short ? 'pos-warn-text font-semibold' : stockClass(l)}`}>
+            {short ? `Only ${qtyText(l.stock)} ${l.unit} on record` : stockText(l)}
+        </div>
+    );
 }
 
 /** Icon, name, price and the green "+ Add" pill. The whole card is the button. */
 export function ProductCard({ product: p, qty = 0, onAdd, disabled, large, label = '+ Add' }) {
-    const low = p.stock > 0 && p.reorder > 0 && p.stock <= p.reorder;
     return (
         <button type="button" disabled={disabled} onClick={() => onAdd(p)} aria-label={`${label === '+ Add' ? 'Add' : label} ${p.name}, ${peso(p.price)}`}
             className={`pos-product ${qty > 0 ? 'in-cart' : ''} ${p.stock <= 0 ? 'sold-out' : ''}`}>
@@ -370,7 +396,7 @@ export function ProductCard({ product: p, qty = 0, onAdd, disabled, large, label
             </Thumb>
             <span className={`line-clamp-2 font-medium leading-snug ${large ? 'min-h-12 text-base' : 'min-h-10 text-sm'}`}>{p.name}</span>
             <span className={`font-semibold ${large ? 'text-xl' : 'text-base'}`}>{peso(p.price)}{p.allows_decimal && <span className="pos-muted text-xs font-normal"> / {p.unit}</span>}</span>
-            <span className={`text-xs ${p.stock <= 0 ? 'pos-danger-text font-medium' : low ? 'pos-warn-text font-medium' : 'pos-muted'}`}>{stockText(p)}</span>
+            <span className={`text-xs ${stockClass(p)}`}>{stockText(p)}</span>
             <span className={`pos-add ${large ? 'py-2.5 text-base' : ''}`}>{label}</span>
         </button>
     );
@@ -416,7 +442,7 @@ export function OrderLines({ pos, empty }) {
                                 <div className="text-sm leading-snug font-medium">{l.name}</div>
                                 <div className="pos-muted text-xs">{peso(l.price)} / {l.unit}</div>
                                 <LineNote line={l} />
-                                {l.qty > l.stock && <div className="pos-warn-text text-xs font-medium">Only {qtyText(l.stock)} {l.unit} on record</div>}
+                                <LineStock line={l} />
                             </div>
                             <span className="text-sm font-semibold whitespace-nowrap">{peso(lineTotal(l))}</span>
                             <button type="button" aria-label={`Remove ${l.name}`} className="pos-icon-btn -mt-1 -mr-1 h-7 w-7" onClick={(e) => { e.stopPropagation(); pos.remove(l.id); }}><Icon name="trash" size={16} /></button>

@@ -267,7 +267,7 @@ class SaleReturnTest extends TestCase
         $this->get(route('sales.show', $sale))->assertOk()
             ->assertSee('RT-261115-00001')->assertSee('All returned')->assertSee('Refunded')->assertSee('back on the shelf');
         $this->get(route('sales.receipt', $sale))->assertOk()
-            ->assertSee('RETURNED')->assertSee('Refunded')->assertSeeInOrder(['No. of items', '1', 'TOTAL']);
+            ->assertSee('RETURNED')->assertSee('Refunded')->assertSeeInOrder(['Items: 1', 'Total:']);
         $this->getJson(route('sales.index'))->assertOk()->assertJsonPath('data.0.returned', true);
     }
 }

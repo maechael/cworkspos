@@ -95,11 +95,6 @@
             }));
         </script>
 
-        @php
-            $extraRows =$product->extraBarcodes->map(fn ($b) => ['barcode' => $b->barcode, 'pieces' => (float) $b->pieces, 'label' => $b->label])->all();
-        @endphp
-        <div data-react="ProductBarcodes" data-props='@json(['rows' => old('extra_barcodes', $extraRows)])'></div>
-
         <label class="flex items-center gap-2 text-sm">
             <input type="hidden" name="is_active" value="0">
             <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->is_active))> Active (can be sold)

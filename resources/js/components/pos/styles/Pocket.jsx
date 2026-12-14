@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { peso, qtyText } from '../../../lib';
-import { Icon, Loading, NavRestore, Notice, OrderLines, SkeletonCard, Thumb, UndoToast, itemsText, money } from '../Parts';
+import { Icon, Loading, NavRestore, Notice, OrderLines, SkeletonCard, Thumb, UndoToast, itemsText, money, stockClass, stockLevel, stockText } from '../Parts';
 import { useCatalog, useLookup } from '../usePos';
 
 /** Today's completed sales total (the cashier's own, or the whole store for the owner). */
@@ -67,6 +67,7 @@ export default function Pocket({ pos, storeName }) {
                                         <Thumb product={p} size={24}>{n > 0 && <span className="pos-count">{qtyText(n)}</span>}</Thumb>
                                         <span className="line-clamp-2 min-h-8 text-xs leading-tight font-medium">{p.name}</span>
                                         <span className="text-sm font-semibold">{peso(p.price)}</span>
+                                        {stockLevel(p) !== 'ok' && <span className={`text-[11px] leading-tight ${stockClass(p)}`}>{stockText(p)}</span>}
                                     </button>
                                 );
                             })}

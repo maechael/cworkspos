@@ -140,6 +140,7 @@ class Product extends Model
             'price' => (float) $this->selling_price,
             'cost' => (float) $this->cost_price,
             'stock' => (float) $this->stock,
+            'reorder' => (float) $this->reorder_level,
             'unit' => $this->unit?->abbreviation,
             'allows_decimal' => (bool) $this->unit?->allows_decimal,
             'category' => $this->category?->name,

@@ -206,7 +206,6 @@ const PAD =['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'];
 // The backend accepts these three; the layout follows the Checkout design
 const METHODS = [['cash', 'Cash', 'Count & change'], ['gcash', 'GCash', 'Scan QR'], ['card', 'Card', 'Tap or swipe']];
 const money = (n) => Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const qtyLabel = (l) => `${Number(l.qty).toLocaleString('en-PH', { maximumFractionDigits: 3 })} ${l.unit || ''}`.trim();
 const tint = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, var(--pos-surface))`;
 
 /** Full-screen checkout from the design: method, cash keypad, change, and a 58 mm receipt preview. */
@@ -357,25 +356,32 @@ export function PayDialog({ subtotal, cart, onCancel, onDone, storeName, cashier
                 <div>
                     <div className="mb-3" style={cap}>Receipt preview · 58 mm</div>
                     <div className="rounded-2xl border border-slate-200 bg-[#FBFAF7] p-6 text-[13px] leading-6 text-[#1a1a1a]" style={{ fontFamily: 'ui-monospace, Consolas, monospace' }}>
-                        <div className="text-center font-bold uppercase">{storeName}</div>
-                        <div className="text-center">{now}</div>
-                        <div className="text-center">Cashier: {cashier}</div>
+                        <div className="text-center font-bold">{storeName}</div>
                         <div className="my-2 border-t border-dashed border-[#999]" />
-                        {cart.map((l) => (
-                            <div key={l.id}>
-                                <div>{l.name}</div>
-                                <div className="flex justify-between"><span>{qtyLabel(l)} x {money(l.price)}</span><span>{money(l.price * l.qty)}</span></div>
-                                {freeQty(l) > 0 && <div className="flex justify-between"><span>&nbsp;{l.promo.label} ({qtyText(freeQty(l))} free)</span><span>-{money(l.price * freeQty(l))}</span></div>}
-                                {l.basket && (l.contents || []).map((c) => <div key={c.name}>&nbsp;&nbsp;{qtyText(c.qty * l.qty)} {c.name}</div>)}
+                        <div>Cashier: {cashier}</div>
+                        <div>Time: {now}</div>
+                        <div className="mt-2 grid grid-cols-[1fr_auto_4.5rem_4.5rem] gap-x-2 border-b border-dashed border-[#999] pb-1"><span>Item</span><span>Qty</span><span className="text-right">Price</span><span className="text-right">Amt</span></div>
+                        {cart.map((l, i) => (
+                            <div key={l.id} className="mt-1">
+                                <div className="grid grid-cols-[1fr_auto_4.5rem_4.5rem] gap-x-2">
+                                    <span className="min-w-0 break-words">{i + 1}. {l.name}</span>
+                                    <span className="text-right">{qtyText(l.qty)}</span>
+                                    <span className="text-right">{money(l.price)}</span>
+                                    <span className="text-right">{money(l.price * l.qty)}</span>
+                                </div>
+                                {freeQty(l) > 0 && <div className="flex justify-between pl-4"><span>{l.promo.label} ({qtyText(freeQty(l))} free)</span><span>-{money(l.price * freeQty(l))}</span></div>}
+                                {l.basket && (l.contents || []).map((c) => <div key={c.name} className="pl-4">- {qtyText(c.qty * l.qty)} {c.name}</div>)}
                             </div>
                         ))}
                         <div className="my-2 border-t border-dashed border-[#999]" />
-                        {disc > 0 && <div className="flex justify-between"><span>Discount</span><span>-{money(disc)}</span></div>}
-                        <div className="flex justify-between text-[15px] font-bold"><span>TOTAL</span><span>{peso(total)}</span></div>
-                        <div className="flex justify-between"><span>{METHODS.find((m) => m[0] === method)[1]}</span><span>{peso(tendered)}</span></div>
-                        {method === 'cash' && <div className="flex justify-between"><span>CHANGE</span><span>{peso(Math.max(change, 0))}</span></div>}
+                        <div className="flex justify-between"><span>Items: {cart.length}</span><span>Subtotal: {money(subtotal)}</span></div>
+                        {disc > 0 && <div className="text-right">Discount: -{money(disc)}</div>}
+                        <div className="my-2 ml-auto w-3/5 border-t border-dashed border-[#999]" />
+                        <div className="flex justify-between text-[17px] font-bold"><span>Total:</span><span>{peso(total)}</span></div>
+                        <div className="flex justify-between text-[17px] font-bold"><span>{METHODS.find((m) => m[0] === method)[1]}:</span><span>{peso(tendered)}</span></div>
+                        <div className="flex justify-between text-[17px] font-bold"><span>Change:</span><span>{peso(Math.max(change, 0))}</span></div>
                         <div className="my-2 border-t border-dashed border-[#999]" />
-                        <div className="text-center">Salamat po! Balik kayo.</div>
+                        <div className="text-center">Thank You - Please Come Again!</div>
                     </div>
                 </div>
             </form>
