@@ -32,7 +32,8 @@
     $center = fn (string $text, int $w = 32) => str_pad($text, $w, ' ', STR_PAD_BOTH);
     $wrap = fn (string $text, string $indent = '') => explode("\n", wordwrap($indent.$text, $width, "\n".$indent, true));
     $money = fn ($amount) => number_format((float) $amount, 2);
-    $peso = fn ($amount) => '₱'.number_format((float) $amount, 2);
+    // A plain "P": thermal printers have no ₱ in their built-in letters and print "?" instead
+    $peso = fn ($amount) => 'P'.number_format((float) $amount, 2);
     $padLeft = fn (string $text, int $w) => str_repeat(' ', max(0, $w - mb_strlen($text))).$text;
     $padRight = fn (string $text, int $w) => $text.str_repeat(' ', max(0, $w - mb_strlen($text)));
     // Text on the left and an amount on the right; the amount gets a line of its own if both don't fit
