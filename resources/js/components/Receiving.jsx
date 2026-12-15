@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import AttachBarcode from './AttachBarcode';
 import MatchProduct from './MatchProduct';
@@ -9,6 +9,32 @@ import { baseUrl, beep, errorMessage, lookupBarcode, peso, qtyText, round2, scan
 let lineKey = 0;
 const today = () => new Date().toLocaleDateString('en-CA');
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA');
+
+// An unsaved new delivery is kept in this browser, so a refresh or a brownout doesn't lose it
+const DRAFT_KEY = 'receive-delivery-draft';
+const blankHeader = () => ({ supplier_id: '', reference_no: '', received_at: today(), notes: '' });
+
+function loadDraft(suppliers) {
+    try {
+        const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
+        if (!draft?.header || !Array.isArray(draft.lines)) return null;
+        const header = { ...blankHeader(), ...draft.header };
+        // The supplier may have been deleted since
+        if (!suppliers.some((s) => String(s.id) === String(header.supplier_id))) header.supplier_id = '';
+        return { header, lines: draft.lines.map((l) => ({ ...l, key: ++lineKey })), receipt: draft.receipt ?? null };
+    } catch {
+        return null;
+    }
+}
+
+function saveDraft(draft) {
+    try {
+        if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        else localStorage.removeItem(DRAFT_KEY);
+    } catch {
+        // The draft is only a convenience
+    }
+}
 
 /** A receipt bills by the case or box, but stock is counted by the piece: 2 CS of 24 at ₱480 is 48 pieces at ₱20. */
 const byPiece = (line) => {
@@ -28,13 +54,16 @@ const needsCheck = (l) => l.receipt && (!l.product || l.guess || !(Number(l.quan
 // With `delivery`, the same screen edits a saved delivery: lines keep their id, and can't go below what was already sold (`used`).
 export default function Receiving({ suppliers, trackExpiry = true, delivery = null, receiptReader = null }) {
     const editing = !!delivery;
+    // Only a new delivery has a draft. A saved one is always edited from what is on the server.
+    const [draft] = useState(() => (editing ? null : loadDraft(suppliers)));
+    const [restored, setRestored] = useState(!!draft);
     const [header, setHeader] = useState(() =>
         editing
             ? { supplier_id: delivery.supplier_id, reference_no: delivery.reference_no, received_at: delivery.received_at, notes: delivery.notes }
-            : { supplier_id: '', reference_no: '', received_at: today(), notes: '' },
+            : draft?.header ?? blankHeader(),
     );
     const [lines, setLines] = useState(() =>
-        editing ? delivery.lines.map((l) => ({ ...l, key: ++lineKey, box: null, selling_price: '' })) : [],
+        editing ? delivery.lines.map((l) => ({ ...l, key: ++lineKey, box: null, selling_price: '' })) : draft?.lines ?? [],
     );
     const [missing, setMissing] = useState(null); // { code, qty } of a scan that isn't on file
     const [attaching, setAttaching] = useState(false);
@@ -42,9 +71,28 @@ export default function Receiving({ suppliers, trackExpiry = true, delivery = nu
     const [askExpiry, setAskExpiry] = useState(false); // the reminder about blank expiry dates is showing
     const [error, setError] = useState(null);
     const [saving, setSaving] = useState(false);
-    const [receipt, setReceipt] = useState(null); // the photos read so far: { photos, count, total, supplier, dated }
+    const [receipt, setReceipt] = useState(draft?.receipt ?? null); // the photos read so far: { photos, count, total, supplier, dated }
     const [picking, setPicking] = useState(null); // key of the receipt line a product is being chosen for
     const scanRef = useRef();
+
+    const started = lines.length > 0 || !!receipt || !!header.supplier_id || !!header.reference_no || !!header.notes || header.received_at !== today();
+    useEffect(() => {
+        if (!editing) saveDraft(started ? { header, lines, receipt } : null);
+    }, [editing, started, header, lines, receipt]);
+
+    const clearAll = () => {
+        if (!confirm('Clear this delivery? Nothing in it has been saved yet.')) return;
+        setHeader(blankHeader());
+        setLines([]);
+        setReceipt(null);
+        setMissing(null);
+        setAttaching(false);
+        setPicking(null);
+        setBoxNote(null);
+        setAskExpiry(false);
+        setError(null);
+        setRestored(false);
+    };
 
     const add = (product, qty) => {
         setMissing(null);
@@ -171,6 +219,7 @@ export default function Receiving({ suppliers, trackExpiry = true, delivery = nu
                 })),
             };
             const { data } = editing ? await axios.put(`/deliveries/${delivery.id}`, payload) : await axios.post('/deliveries', payload);
+            if (!editing) saveDraft(null);
             window.location = data.url;
         } catch (err) {
             setError(errorMessage(err));
@@ -180,6 +229,11 @@ export default function Receiving({ suppliers, trackExpiry = true, delivery = nu
 
     return (
         <div className="space-y-4">
+            {restored && (
+                <div role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-sm font-medium text-brand-700">
+                    Your unfinished delivery is back. Check the date received, then carry on. Stock changes only when you press Receive.
+                </div>
+            )}
             {receiptReader && <ReceiptPhotos ready={receiptReader.ready} onRead={fillIn} />}
             {receipt && (
                 <div className="card flex flex-wrap items-start justify-between gap-4 p-5">
@@ -326,6 +380,7 @@ export default function Receiving({ suppliers, trackExpiry = true, delivery = nu
                 </div>
             )}
             <div className="flex flex-wrap items-center justify-end gap-4">
+                {!editing && started && <button type="button" className="mr-auto text-sm text-slate-500 hover:text-red-600" disabled={saving} onClick={clearAll}>Clear delivery</button>}
                 {error && <p className="text-sm text-red-600">{error}</p>}
                 {toCheck.length > 0 && (
                     <button type="button" className="text-sm font-medium text-amber-800 underline" onClick={() => document.getElementById(`line-${toCheck[0].key}`)?.scrollIntoView({ block: 'center' })}>
